@@ -4,7 +4,13 @@ on:
   push:
     tags:
       - 'v*'
+  # Run by hand for a version whose tag already exists: a rerun of an old run uses the tag's own
+  # copy of this file, so a fix to the workflow reaches an existing tag only this way.
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to publish, without the v (e.g. 2.1.0). The tag v<version> must exist.'
+        required: true
 
 jobs:
   release:
@@ -12,6 +18,7 @@ jobs:
     environment: Action
     permissions:
       contents: write
+      id-token: write   # nuget.org Trusted Publishing: the job proves who it is with a GitHub OIDC token
 
     steps:
       - uses: actions/checkout@v7
@@ -24,21 +31,15 @@ jobs:
             9.0.x
             10.0.x
 
-      # Fail loudly and early. An unset key makes `dotnet nuget push --api-key ` swallow the
-      # next argument, and the job dies at the very end with the baffling
-      # "Source parameter was not specified" instead of "your secret is missing".
-      - name: Verify the NuGet key is present
-        run: |
-          if [ -z "${{ secrets.NUGET_API_KEY }}" ]; then
-            echo "::error::NUGET_API_KEY is not set. Add it to this repository (or to the 'Action' environment): gh secret set NUGET_API_KEY --repo Dev-Art-Solutions/OllamaClient --env Action"
-            exit 1
-          fi
-
       - name: Resolve version from tag
         id: version
         run: |
-          TAG="${GITHUB_REF#refs/tags/}"
-          VERSION="${TAG#v}"
+          if [ -n "${{ inputs.version }}" ]; then
+            VERSION="${{ inputs.version }}"
+          else
+            TAG="${GITHUB_REF#refs/tags/}"
+            VERSION="${TAG#v}"
+          fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Restore
@@ -58,12 +59,25 @@ jobs:
           /p:Version=${{ steps.version.outputs.version }}
           /p:PackageVersion=${{ steps.version.outputs.version }}
 
+      # nuget.org no longer takes a long-lived API key from this repository. The job exchanges its
+      # GitHub OIDC token for a key that lives one hour, under the trusted publishing policy set on
+      # nuget.org for: owner Dev-Art-Solutions, repository OllamaClient, workflow file release.yml,
+      # environment Action, package OllamaClient. `user` is the nuget.org profile name of whoever
+      # created the policy, not an email. No policy is a 401 here; a wrong package name in the
+      # policy is a 403 at the push.
+      - name: NuGet login (OIDC, temporary key)
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ vars.NUGET_USER || 'iovigi' }}
+
       # Quote the key: unquoted and empty, it eats the next flag.
       - name: Push to NuGet
-        run: dotnet nuget push "./nupkgs/*.nupkg" --api-key "${{ secrets.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
+        run: dotnet nuget push "./nupkgs/*.nupkg" --api-key "${{ steps.login.outputs.NUGET_API_KEY }}" --source https://api.nuget.org/v3/index.json --skip-duplicate
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v3
         with:
+          tag_name: v${{ steps.version.outputs.version }}
           files: ./nupkgs/*.nupkg
           generate_release_notes: true
