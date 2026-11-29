@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Support for Ollama's `POST /v1/systemone` endpoint via `SystemOne()`, with named choice, yes/no, and scoring questions.
+- `ShowResponse.Thinking`, `ShowResponse.TemplateSource`, and `ShowResponse.Voices` expose model metadata returned by `/api/show`.
+
 ## [2.1.0] - 2026-10-12
 
 Brings the client in line with the Ollama API as of v0.40.3. Every addition was checked against a live
