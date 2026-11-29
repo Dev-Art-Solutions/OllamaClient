@@ -8,7 +8,7 @@ using OllamaClient.Models;
 
 /// <summary>
 /// Wire-format checks for the fields and endpoints added to match the Ollama API as of v0.40.
-/// The response payloads are real captures from an Ollama server, not hand-written shapes.
+/// Payloads use live captures where noted and fixtures for specific API behavior.
 /// </summary>
 public class ApiSyncTests
 {
@@ -167,6 +167,106 @@ public class ApiSyncTests
 
         await Assert.ThrowsAsync<Exceptions.OllamaException>(
             () => CreateClient(handler).PushBlob("sha256:abc", new MemoryStream([1]), default));
+    }
+
+    [Fact]
+    public async Task ShowReadsThinkingControlsTemplateSourceAndVoices()
+    {
+        const string json = """
+        {"thinking":{"values":[false,true,"high"],"default":"high"},
+         "template_source":"gguf_chat_template","voices":["voice_a","voice_b"]}
+        """;
+        var handler = new RecordingHandler(HttpStatusCode.OK, json);
+
+        var show = await CreateClient(handler).Show(new ShowRequest { Model = "m" }, default);
+
+        Assert.Equal("/api/show", handler.Path);
+        Assert.Equal("gguf_chat_template", show.TemplateSource);
+        Assert.Equal(["voice_a", "voice_b"], show.Voices);
+        var thinking = Assert.IsType<ModelThinking>(show.Thinking);
+        Assert.Equal<ThinkValue>([false, true, ThinkValue.High], thinking.Values);
+        Assert.Equal(ThinkValue.High, thinking.Default);
+    }
+
+    [Fact]
+    public void ShowParsesOlderResponsesWithoutNewMetadata()
+    {
+        var show = JsonSerializer.Deserialize<ShowResponse>("""{"capabilities":["completion"]}""")!;
+
+        Assert.Equal("completion", Assert.Single(show.Capabilities!));
+        Assert.Null(show.Thinking);
+        Assert.Null(show.TemplateSource);
+        Assert.Null(show.Voices);
+    }
+
+    [Fact]
+    public async Task SystemOnePostsNamedQuestionsAndReadsTheirAnswers()
+    {
+        const string json = """
+        {
+            "model":"nimble",
+            "answers":{
+                "category":{"type":"choice","choice":"general","probabilities":{"general":1,"other":0},"confidence":1},
+                "urgent":{"type":"noul","noul":0},
+                "severity":{"type":"score","score":0.25,"legend":{"0":"low","1":"high"},"probabilities":{"0":0.75,"1":0.25},"confidence":0.2}
+            },
+            "usage":{"input_tokens":42,"output_tokens":3},
+            "prompt_eval_cached_count":7
+        }
+        """;
+        var handler = new RecordingHandler(HttpStatusCode.OK, json);
+        IOllamaHttpClient client = CreateClient(handler);
+        var request = new SystemOneRequest
+        {
+            Model = "nimble",
+            State = JsonSerializer.SerializeToElement(new { subject = "Test ticket" }),
+            KeepAlive = JsonSerializer.SerializeToElement(0),
+            Questions = new()
+            {
+                ["category"] = new()
+                {
+                    Type = "choice",
+                    Instructions = JsonSerializer.SerializeToElement("Choose a category."),
+                    Criteria = JsonSerializer.SerializeToElement(new { general = "General question", other = (string?)null }),
+                },
+                ["urgent"] = new()
+                {
+                    Type = "noul",
+                    Instructions = JsonSerializer.SerializeToElement("Is the ticket urgent?"),
+                },
+                ["severity"] = new()
+                {
+                    Type = "score",
+                    Instructions = JsonSerializer.SerializeToElement("Rate the severity."),
+                    Criteria = JsonSerializer.SerializeToElement(new[] { "low", "high" }),
+                },
+            },
+        };
+
+        var result = await client.SystemOne(request, default);
+
+        Assert.Equal(HttpMethod.Post, handler.Method);
+        Assert.Equal("/v1/systemone", handler.Path);
+        using var body = JsonDocument.Parse(handler.Body!);
+        var root = body.RootElement;
+        Assert.Equal("nimble", root.GetProperty("model").GetString());
+        Assert.Equal("Test ticket", root.GetProperty("state").GetProperty("subject").GetString());
+        Assert.Equal(0, root.GetProperty("keep_alive").GetInt32());
+        Assert.False(root.TryGetProperty("images", out _));
+        var questions = root.GetProperty("questions");
+        Assert.Equal(JsonValueKind.Null, questions.GetProperty("category").GetProperty("criteria").GetProperty("other").ValueKind);
+        Assert.False(questions.GetProperty("urgent").TryGetProperty("criteria", out _));
+        Assert.Equal("high", questions.GetProperty("severity").GetProperty("criteria")[1].GetString());
+
+        Assert.Equal("nimble", result.Model);
+        Assert.Equal("general", result.Answers["category"].Choice);
+        Assert.Equal(1d, result.Answers["category"].Probabilities!["general"]);
+        Assert.Equal(0d, result.Answers["urgent"].Noul);
+        Assert.Equal(0.25, result.Answers["severity"].Score);
+        Assert.Equal("high", result.Answers["severity"].Legend!["1"]);
+        Assert.Equal(42, result.Usage.InputTokens);
+        Assert.Equal(3, result.Usage.OutputTokens);
+        Assert.Equal(7, result.PromptEvalCachedCount);
     }
 
     private static OllamaHttpClient CreateClient(HttpMessageHandler handler)

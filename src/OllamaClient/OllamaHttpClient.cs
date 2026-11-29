@@ -15,13 +15,13 @@ public class OllamaHttpClient(IHttpClientFactory httpClientFactory) : IOllamaHtt
     /// <inheritdoc/>
     public async Task<CopyResponse> Copy(CopyRequest copyRequest, CancellationToken cancellationToken)
     {
-        return await PostAsJsonAsync("copy", copyRequest, (response) => new CopyResponse() { IsSuccessful = response!.IsSuccessStatusCode }, cancellationToken);
+        return await PostAsJsonAsync("api/copy", copyRequest, (response) => new CopyResponse() { IsSuccessful = response!.IsSuccessStatusCode }, cancellationToken);
     }
 
     /// <inheritdoc/>
     public async Task<CreateModelResponse> Create(CreateModelRequest request, CancellationToken cancellationToken)
     {
-        return await PostAsJsonAsync<CreateModelResponse, CreateModelRequest>("create", request, null, cancellationToken);
+        return await PostAsJsonAsync<CreateModelResponse, CreateModelRequest>("api/create", request, null, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -120,7 +120,7 @@ public class OllamaHttpClient(IHttpClientFactory httpClientFactory) : IOllamaHtt
     /// <inheritdoc/>
     public async Task<GenerateResponse> Generate(GenerateRequest request, CancellationToken cancellationToken)
     {
-        return await PostAsJsonAsync<GenerateResponse, GenerateRequest>("generate", request, null, cancellationToken);
+        return await PostAsJsonAsync<GenerateResponse, GenerateRequest>("api/generate", request, null, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -133,13 +133,13 @@ public class OllamaHttpClient(IHttpClientFactory httpClientFactory) : IOllamaHtt
     [Obsolete("Use Embed(EmbedRequest, CancellationToken) instead. The /api/embeddings endpoint is legacy and does not support batch input.")]
     public async Task<EmbeddingsResponse> GetEmbeddings(EmbeddingsRequest embeddingsRequest, CancellationToken cancellationToken)
     {
-        return await PostAsJsonAsync<EmbeddingsResponse, EmbeddingsRequest>("embeddings", embeddingsRequest, default, cancellationToken);
+        return await PostAsJsonAsync<EmbeddingsResponse, EmbeddingsRequest>("api/embeddings", embeddingsRequest, default, cancellationToken);
     }
 
     /// <inheritdoc/>
     public async Task<EmbedResponse> Embed(EmbedRequest embedRequest, CancellationToken cancellationToken)
     {
-        return await PostAsJsonAsync<EmbedResponse, EmbedRequest>("embed", embedRequest, default, cancellationToken);
+        return await PostAsJsonAsync<EmbedResponse, EmbedRequest>("api/embed", embedRequest, default, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -159,7 +159,7 @@ public class OllamaHttpClient(IHttpClientFactory httpClientFactory) : IOllamaHtt
     /// <inheritdoc/>
     public async Task<PullResponse> Pull(PullRequest pullRequest, CancellationToken cancellationToken)
     {
-        return await PostAsJsonAsync<PullResponse, PullRequest>("pull", pullRequest, null, cancellationToken);
+        return await PostAsJsonAsync<PullResponse, PullRequest>("api/pull", pullRequest, null, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -171,7 +171,7 @@ public class OllamaHttpClient(IHttpClientFactory httpClientFactory) : IOllamaHtt
     /// <inheritdoc/>
     public async Task<PushResponse> Push(PushRequest pushRequest, CancellationToken cancellationToken)
     {
-        return await PostAsJsonAsync<PushResponse, PushRequest>("push", pushRequest, null, cancellationToken);
+        return await PostAsJsonAsync<PushResponse, PushRequest>("api/push", pushRequest, null, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -183,7 +183,7 @@ public class OllamaHttpClient(IHttpClientFactory httpClientFactory) : IOllamaHtt
     /// <inheritdoc/>
     public async Task<ChatResponse> SendChat(ChatRequest chatRequest, CancellationToken cancellationToken)
     {
-        return await PostAsJsonAsync<ChatResponse, ChatRequest>("chat", chatRequest, default, cancellationToken);
+        return await PostAsJsonAsync<ChatResponse, ChatRequest>("api/chat", chatRequest, default, cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -195,17 +195,23 @@ public class OllamaHttpClient(IHttpClientFactory httpClientFactory) : IOllamaHtt
     /// <inheritdoc/>
     public async Task<ShowResponse> Show(ShowRequest showRequest, CancellationToken cancellationToken)
     {
-        return await PostAsJsonAsync<ShowResponse, ShowRequest>("show", showRequest, null, cancellationToken);
+        return await PostAsJsonAsync<ShowResponse, ShowRequest>("api/show", showRequest, null, cancellationToken);
     }
 
-    private async Task<TResult> PostAsJsonAsync<TResult, TRequest>(string action, TRequest value, Func<HttpResponseMessage, TResult>? factory = null, CancellationToken cancellationToken = default)
+    /// <inheritdoc/>
+    public Task<SystemOneResponse> SystemOne(SystemOneRequest request, CancellationToken cancellationToken)
+    {
+        return PostAsJsonAsync<SystemOneResponse, SystemOneRequest>("v1/systemone", request, cancellationToken: cancellationToken);
+    }
+
+    private async Task<TResult> PostAsJsonAsync<TResult, TRequest>(string path, TRequest value, Func<HttpResponseMessage, TResult>? factory = null, CancellationToken cancellationToken = default)
     {
         using var httpClient = httpClientFactory.CreateClient(nameof(OllamaHttpClient));
-        var response = await httpClient.PostAsJsonAsync($"api/{action}", value, cancellationToken);
+        using var response = await httpClient.PostAsJsonAsync(path, value, cancellationToken);
 
         if (!response.IsSuccessStatusCode)
         {
-            throw new OllamaException(await response.Content.ReadAsStringAsync());
+            throw new OllamaException(await response.Content.ReadAsStringAsync(cancellationToken));
         }
 
         return (factory != null ? factory(response) : (await response.Content.ReadFromJsonAsync<TResult>(cancellationToken))!);

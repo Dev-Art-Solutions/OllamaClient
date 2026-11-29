@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-11-29
+
+### Added
+
+- Support for Ollama's `POST /v1/systemone` endpoint via `SystemOne()`, with named choice, yes/no, and scoring questions.
+- `ShowResponse.Thinking`, `ShowResponse.TemplateSource`, and `ShowResponse.Voices` expose model metadata returned by `/api/show`.
+
 ## [2.1.0] - 2026-10-12
 
 Brings the client in line with the Ollama API as of v0.40.3. Every addition was checked against a live
@@ -101,7 +108,8 @@ Ollama server, not only against fixtures.
 - DI integration via `AddOllamaClient()` extension method.
 - Configurable base URL via `OllamaConfiguration`.
 
-[Unreleased]: https://github.com/Dev-Art-Solutions/OllamaClient/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/Dev-Art-Solutions/OllamaClient/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/Dev-Art-Solutions/OllamaClient/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/Dev-Art-Solutions/OllamaClient/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/Dev-Art-Solutions/OllamaClient/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/Dev-Art-Solutions/OllamaClient/compare/v1.0.0...v2.0.0

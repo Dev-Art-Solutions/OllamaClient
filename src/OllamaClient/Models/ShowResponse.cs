@@ -30,6 +30,27 @@ public class ShowResponse
     public string? Template { get; set; }
 
     /// <summary>
+    /// The source Ollama uses to render chat prompts, such as <c>go_template</c> or <c>gguf_chat_template</c>.
+    /// </summary>
+    [JsonPropertyName("template_source")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TemplateSource { get; set; }
+
+    /// <summary>
+    /// Thinking controls advertised by the model, when provided by the server.
+    /// </summary>
+    [JsonPropertyName("thinking")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public ModelThinking? Thinking { get; set; }
+
+    /// <summary>
+    /// Voices available for a speech model.
+    /// </summary>
+    [JsonPropertyName("voices")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public List<string>? Voices { get; set; }
+
+    /// <summary>
     /// details: model details
     /// </summary>
     [JsonPropertyName("details")]

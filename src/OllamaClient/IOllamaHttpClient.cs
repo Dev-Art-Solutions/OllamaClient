@@ -175,4 +175,13 @@ public interface IOllamaHttpClient
     /// <param name="cancellationToken">Cancellation Token</param>
     /// <returns>Embed Response containing one float array per input text</returns>
     Task<EmbedResponse> Embed(EmbedRequest embedRequest, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Answers typed questions with a System One decision model using <c>POST /v1/systemone</c>.
+    /// </summary>
+    /// <param name="request">Shared state and named questions to evaluate.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Answers keyed by question name and token usage.</returns>
+    Task<SystemOneResponse> SystemOne(SystemOneRequest request, CancellationToken cancellationToken)
+        => Task.FromException<SystemOneResponse>(new NotSupportedException("This client does not support System One."));
 }

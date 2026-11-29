@@ -62,6 +62,7 @@ await foreach (var chunk in client.SendChat(new ChatStreamRequest
 | `GET /api/ps` | `GetRunningModels()` | — |
 | `GET /api/version` | `GetVersion()` | — |
 | `GET /api/status` | `GetStatus()` | — |
+| `POST /v1/systemone` | `SystemOne()` | — |
 
 Also covered: tool calling (with tool-call ids), structured outputs, images, thinking (`Think = true` or an effort level such as `ThinkValue.High`), token log probabilities (`Logprobs`, `TopLogprobs`), `done_reason`, and cloud-model metadata.
 
@@ -80,6 +81,33 @@ var response = await client.SendChat(new ChatRequest
 Console.WriteLine(response.Message!.Thinking);  // the reasoning trace
 Console.WriteLine(response.Message.Content);    // the answer
 Console.WriteLine(response.DoneReason);         // "stop" or "length"
+```
+
+`Show()` exposes a model's accepted thinking values and default, the source used to render its prompts, and any available speech voices. These fields are optional.
+
+### System One decision models
+
+`SystemOne()` requires a decision model such as `nimble`. Local decision models are supported by Ollama 0.35 or later.
+
+```csharp
+using System.Text.Json;
+using OllamaClient.Models;
+
+var decision = await client.SystemOne(new SystemOneRequest
+{
+    Model = "nimble",
+    State = JsonSerializer.SerializeToElement("The checkout page is returning errors."),
+    Questions = new()
+    {
+        ["urgent"] = new()
+        {
+            Type = "noul",
+            Instructions = JsonSerializer.SerializeToElement("Does this report need an urgent response?"),
+        },
+    },
+}, ct);
+
+Console.WriteLine(decision.Answers["urgent"].Noul); // probability of yes
 ```
 
 ### Creating a model
@@ -134,6 +162,7 @@ See [`src/OllamaClient.QuickStart/`](src/OllamaClient.QuickStart/) for a runnabl
 
 | OllamaClient | .NET | Minimum Ollama |
 |---|---|---|
+| 2.2.x | net9.0, net10.0 | API checked against Ollama 0.40.19; System One requires Ollama 0.35 or later for local decision models |
 | 2.1.x | net9.0, net10.0 | API of Ollama 0.40; tested live against 0.34 |
 | 2.0.x | net9.0, net10.0 | 0.1.x |
 | 1.1.x | net9.0, net10.0 | 0.1.x |
