@@ -162,6 +162,7 @@ See [`src/OllamaClient.QuickStart/`](src/OllamaClient.QuickStart/) for a runnabl
 
 | OllamaClient | .NET | Minimum Ollama |
 |---|---|---|
+| 2.2.x | net9.0, net10.0 | API checked against Ollama 0.40.19; System One requires Ollama 0.35 or later for local decision models |
 | 2.1.x | net9.0, net10.0 | API of Ollama 0.40; tested live against 0.34 |
 | 2.0.x | net9.0, net10.0 | 0.1.x |
 | 1.1.x | net9.0, net10.0 | 0.1.x |
